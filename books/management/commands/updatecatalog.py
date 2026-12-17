@@ -295,6 +295,7 @@ class Command(BaseCommand):
     help = 'This replaces the catalog files with the latest ones.'
 
     def handle(self, *args, **options):
+        temp_directory_created = False
         try:
             date_and_time = strftime('%H:%M:%S on %B %d, %Y')
             log('Starting script at', date_and_time)
@@ -306,6 +307,7 @@ class Command(BaseCommand):
                 )
             else:
                 os.makedirs(TEMP_PATH)
+                temp_directory_created = True
 
             log('  Downloading compressed catalog...')
             urllib.request.urlretrieve(URL, DOWNLOAD_PATH)
@@ -365,6 +367,7 @@ class Command(BaseCommand):
             error_message = str(error)
             log('Error:', error_message)
             log('')
-            shutil.rmtree(TEMP_PATH)
+            if temp_directory_created:
+                shutil.rmtree(TEMP_PATH)
 
         send_log_email()
