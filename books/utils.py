@@ -93,6 +93,8 @@ def get_book(id, xml_file_path):
             continue
         subject_type = subject_type.get('{%(rdf)s}resource' % NAMESPACES)
         value = subject.find('.//{%(rdf)s}value' % NAMESPACES)
+        if value is None or value.text is None:
+            continue
         value = value.text
         if subject_type in ('%(dc)sLCSH' % NAMESPACES):
             result['subjects'].add(value)
@@ -109,7 +111,9 @@ def get_book(id, xml_file_path):
 
     # Copyright
     rights = book.find('.//{%(dc)s}rights' % NAMESPACES)
-    if rights.text.startswith('Public domain in the USA.'):
+    if rights is None or rights.text is None:
+        result['copyright'] = None
+    elif rights.text.startswith('Public domain in the USA.'):
         result['copyright'] = False
     elif rights.text.startswith('Copyrighted.'):
         result['copyright'] = True
@@ -119,6 +123,8 @@ def get_book(id, xml_file_path):
     # Formats (preferring image URLs to `noimages` URLs)
     for file in book.findall('.//{%(pg)s}file' % NAMESPACES):
         content_type = file.find('{%(dc)s}format//{%(rdf)s}value' % NAMESPACES)
+        if content_type is None or content_type.text is None:
+            continue
         if (
             content_type.text not in result['formats']
             or 'noimages' in result['formats'][content_type.text]
@@ -130,13 +136,17 @@ def get_book(id, xml_file_path):
     book_type = book.find(
         './/{%(dc)s}type//{%(rdf)s}value' % NAMESPACES
     )
-    result['type'] = 'Text' if book_type is None else book_type.text
+    result['type'] = (
+        'Text' if book_type is None or book_type.text is None else book_type.text
+    )
 
     # Languages
     languages = book.findall(
         './/{%(dc)s}language//{%(rdf)s}value' % NAMESPACES
     )
-    result['languages'] = [language.text for language in languages] or []
+    result['languages'] = [
+        language.text for language in languages if language.text is not None
+    ]
 
     # Download Count
     download_count = book.find('.//{%(pg)s}downloads' % NAMESPACES)
@@ -145,7 +155,9 @@ def get_book(id, xml_file_path):
     
     # Summary
     summaries = book.findall('.//{%(pg)s}marc520' % NAMESPACES)
-    result['summaries'] = [summary.text for summary in summaries]
+    result['summaries'] = [
+        summary.text for summary in summaries if summary.text is not None
+    ]
 
     return result
 
@@ -162,17 +174,22 @@ def get_person(person_element):
         'name': safe_unicode(name.text, encoding='UTF-8'),
     }
 
-    birth = person_element.find('.//{%(pg)s}birthdate' % NAMESPACES)
-
-    if birth is not None:
-        person['birth'] = int(birth.text)
-
-    death = person_element.find('.//{%(pg)s}deathdate' % NAMESPACES)
-
-    if death is not None:
-        person['death'] = int(death.text)
+    person['birth'] = get_year(person_element, 'birthdate')
+    person['death'] = get_year(person_element, 'deathdate')
 
     return person
+
+
+def get_year(person_element, field):
+    element = person_element.find('.//{%(pg)s}' % NAMESPACES + field)
+
+    if element is None or element.text is None:
+        return None
+
+    try:
+        return int(element.text)
+    except ValueError:
+        return None
 
 
 def safe_unicode(arg, *args, **kwargs):
