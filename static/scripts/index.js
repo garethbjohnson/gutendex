@@ -79,11 +79,12 @@
 
       return {name: 'internet explorer', version: parseFloat(version)};
     } else if (userAgentProduct === 'Chrome') {
-      versionMatch = navigator.userAgent.match(/\bOPR|Edge\/(\d+)/);
+      versionMatch = navigator.userAgent.match(/\b(OPR|Edge)\/(\d+)/);
 
       if (versionMatch) {
-        version = versionMatch[1];
-        return {name: 'opera', version: parseFloat(version)};
+        browserName = versionMatch[1] === 'OPR' ? 'opera' : 'edge';
+        version = versionMatch[2];
+        return {name: browserName, version: parseFloat(version)};
       }
     }
 
